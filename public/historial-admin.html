@@ -1,0 +1,226 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Historial de cambios</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+<div class="contenedor" style="max-width:900px;">
+
+    <h1>Sistema de Horas Laborales</h1>
+    <h2>Historial de cambios autorizados</h2>
+
+    <p id="bienvenida">Cargando...</p>
+
+    <div id="listaHistorial">
+        Cargando historial...
+    </div>
+
+    <button onclick="window.location.href='/administrador.html'">
+        Volver al administrador
+    </button>
+
+    <button onclick="cerrarSesion()">Cerrar sesión</button>
+
+</div>
+
+
+<script>
+function formatearFecha(valor) {
+    if (!valor) return 'No registrado';
+
+    const texto = String(valor).replace('T', ' ').replace('Z', '');
+    const partes = texto.match(
+        /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}):(\d{2}))?/
+    );
+
+    if (!partes) return texto;
+
+    return `${partes[3]}/${partes[2]}/${partes[1]} ${partes[4] || '00'}:${partes[5] || '00'}:${partes[6] || '00'}`;
+}
+
+function crearSeccionValores(titulo, valores) {
+
+    const seccion = document.createElement('div');
+    seccion.style.marginTop = '18px';
+
+    const encabezado = document.createElement('h4');
+    encabezado.textContent = titulo;
+    encabezado.style.color = '#a33d78';
+    encabezado.style.marginBottom = '8px';
+
+    seccion.appendChild(encabezado);
+
+    const tabla = document.createElement('table');
+    tabla.style.width = '100%';
+    tabla.style.borderCollapse = 'collapse';
+    tabla.style.background = '#fff';
+
+    const nombres = {
+        hora_entrada: 'Entrada',
+        hora_inicio_descanso: 'Inicio del descanso',
+        hora_fin_descanso: 'Fin del descanso',
+        hora_salida: 'Salida'
+    };
+
+    const orden = [
+        'hora_entrada',
+        'hora_inicio_descanso',
+        'hora_fin_descanso',
+        'hora_salida'
+    ];
+
+    orden.forEach(campo => {
+
+        const fila = document.createElement('tr');
+
+        const nombre = document.createElement('td');
+        nombre.textContent = nombres[campo];
+        nombre.style.padding = '10px';
+        nombre.style.borderBottom = '1px solid #f0d5e5';
+        nombre.style.fontWeight = 'bold';
+
+        const valor = document.createElement('td');
+        valor.textContent = valores[campo]
+            ? formatearFecha(valores[campo])
+            : 'No registrado';
+        valor.style.padding = '10px';
+        valor.style.borderBottom = '1px solid #f0d5e5';
+
+        fila.appendChild(nombre);
+        fila.appendChild(valor);
+        tabla.appendChild(fila);
+    });
+
+    seccion.appendChild(tabla);
+    return seccion;
+}
+
+async function cargarHistorial() {
+
+    const respuesta = await fetch('/api/historial-cambios');
+
+    if (!respuesta.ok) {
+        document.getElementById('listaHistorial').textContent =
+            'No se pudo cargar el historial.';
+        return;
+    }
+
+    const cambios = await respuesta.json();
+
+    const contenedor = document.getElementById('listaHistorial');
+    contenedor.innerHTML = '';
+
+    if (cambios.length === 0) {
+        contenedor.textContent = 'Todavía no hay cambios autorizados.';
+        return;
+    }
+
+    cambios.forEach(cambio => {
+
+        const tarjeta = document.createElement('div');
+
+        tarjeta.style.background = '#fff8fc';
+        tarjeta.style.border = '1px solid #e8b8d2';
+        tarjeta.style.borderRadius = '12px';
+        tarjeta.style.padding = '20px';
+        tarjeta.style.marginBottom = '20px';
+        tarjeta.style.boxShadow = '0 3px 8px rgba(150, 70, 110, 0.08)';
+
+        const titulo = document.createElement('h3');
+        titulo.textContent = cambio.empleado;
+        titulo.style.color = '#a33d78';
+        titulo.style.marginTop = '0';
+
+        tarjeta.appendChild(titulo);
+
+        const informacion = [
+            ['Tipo de cambio', cambio.tipo_cambio],
+            ['Administrador', cambio.administrador],
+            ['Fecha', formatearFecha(cambio.fecha_cambio)],
+            ['Motivo', cambio.motivo]
+        ];
+
+        informacion.forEach(([etiqueta, valor]) => {
+
+            const parrafo = document.createElement('p');
+
+            const texto = document.createElement('strong');
+            texto.textContent = etiqueta + ': ';
+
+            parrafo.appendChild(texto);
+            parrafo.appendChild(
+                document.createTextNode(valor || 'No disponible')
+            );
+
+            tarjeta.appendChild(parrafo);
+        });
+
+        let anteriores = cambio.valores_anteriores || {};
+        let nuevos = cambio.valores_nuevos || {};
+
+        if (typeof anteriores === 'string') {
+            try {
+                anteriores = JSON.parse(anteriores);
+            } catch {
+                anteriores = {};
+            }
+        }
+
+        if (typeof nuevos === 'string') {
+            try {
+                nuevos = JSON.parse(nuevos);
+            } catch {
+                nuevos = {};
+            }
+        }
+
+        tarjeta.appendChild(
+            crearSeccionValores('Valores anteriores', anteriores)
+        );
+
+        tarjeta.appendChild(
+            crearSeccionValores('Valores nuevos', nuevos)
+        );
+
+        contenedor.appendChild(tarjeta);
+    });
+}
+
+async function cerrarSesion() {
+    await fetch('/api/logout', { method: 'POST' });
+    window.location.href = '/login';
+}
+
+async function iniciar() {
+
+    const respuesta = await fetch('/api/usuario');
+
+    if (!respuesta.ok) {
+        window.location.href = '/login';
+        return;
+    }
+
+    const usuario = await respuesta.json();
+
+    if (usuario.rol !== 'admin') {
+        window.location.href = '/login';
+        return;
+    }
+
+    document.getElementById('bienvenida').textContent =
+        'Administrador: ' + usuario.nombre + ' ' + usuario.apellido;
+
+    cargarHistorial();
+}
+
+iniciar();
+</script>
+
+
+</body>
+</html>

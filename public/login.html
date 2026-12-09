@@ -1,0 +1,82 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iniciar sesión</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+    <div class="contenedor">
+        <h1>Control de Horas Laborales</h1>
+        <h2>Iniciar sesión</h2>
+
+        <form id="formLogin">
+            <label>Usuario</label>
+            <input type="text" id="usuario" required>
+
+            
+        <label>Contraseña</label>
+
+        <div class="campo-contrasena">
+            <input type="password" id="contrasena" required>
+
+            <button type="button" id="btnMostrar" onclick="mostrarContrasena()">
+                Mostrar
+            </button>
+        </div>
+
+
+            <button type="submit">Ingresar</button>
+        </form>
+
+        <p id="mensaje"></p>
+    </div>
+
+    <script>
+        document.getElementById('formLogin').addEventListener('submit',
+            async (e) => {
+                e.preventDefault();
+
+                const respuesta = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        usuario: document.getElementById('usuario').value,
+                        contrasena: document.getElementById('contrasena').value
+                    })
+                });
+
+                const data = await respuesta.json();
+
+                if (!respuesta.ok) {
+                    document.getElementById('mensaje').textContent =
+                        data.mensaje;
+                    return;
+                }
+
+                window.location.href = data.destino;
+            });
+    </script>
+
+    <script>
+    function mostrarContrasena() {
+        const campo = document.getElementById('contrasena');
+        const boton = document.getElementById('btnMostrar');
+
+        if (campo.type === 'password') {
+            campo.type = 'text';
+            boton.textContent = 'Ocultar';
+        } else {
+            campo.type = 'password';
+            boton.textContent = 'Mostrar';
+        }
+    }
+    </script>
+
+</body>
+</html>

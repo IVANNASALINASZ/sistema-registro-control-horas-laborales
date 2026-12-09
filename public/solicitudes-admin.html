@@ -1,0 +1,231 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administrar solicitudes</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+<div class="contenedor" style="max-width:850px;">
+    <h1>Sistema de Horas Laborales</h1>
+    <h2>Administración de solicitudes</h2>
+
+    <p id="bienvenida">Cargando administrador...</p>
+
+    <button onclick="cargarSolicitudes()">Actualizar solicitudes</button>
+
+    <p id="mensaje"></p>
+
+    <h3>Solicitudes de empleados</h3>
+    <div id="listaSolicitudes">Cargando solicitudes...</div>
+
+    <hr>
+
+    <button onclick="regresar()">Regresar al panel</button>
+    <button onclick="cerrarSesion()">Cerrar sesión</button>
+</div>
+
+<script>
+async function iniciar() {
+    try {
+        const respuesta = await fetch('/api/usuario');
+
+        if (!respuesta.ok) {
+            window.location.href = '/login';
+            return;
+        }
+
+        const usuario = await respuesta.json();
+
+        if (usuario.rol !== 'admin') {
+            window.location.href = '/login';
+            return;
+        }
+
+        document.getElementById('bienvenida').textContent =
+            'Bienvenido: ' + usuario.nombre + ' ' + usuario.apellido;
+
+        cargarSolicitudes();
+
+    } catch (error) {
+        document.getElementById('mensaje').textContent =
+            'No se pudo verificar la sesión.';
+    }
+}
+
+async function cargarSolicitudes() {
+    const contenedor = document.getElementById('listaSolicitudes');
+
+    contenedor.textContent = 'Cargando solicitudes...';
+
+    try {
+        const respuesta = await fetch('/api/solicitudes-pendientes');
+
+        if (!respuesta.ok) {
+            contenedor.textContent = 'No se pudieron consultar las solicitudes.';
+            return;
+        }
+
+        const solicitudes = await respuesta.json();
+        contenedor.replaceChildren();
+
+        if (solicitudes.length === 0) {
+            contenedor.textContent = 'No hay solicitudes registradas.';
+            return;
+        }
+
+        solicitudes.forEach(s => {
+            const tarjeta = document.createElement('div');
+            tarjeta.style.border = '1px solid #d5dce5';
+            tarjeta.style.borderRadius = '8px';
+            tarjeta.style.padding = '15px';
+            tarjeta.style.marginTop = '15px';
+            tarjeta.style.background = '#fff';
+
+            const titulo = document.createElement('h3');
+            titulo.textContent =
+                'Solicitud #' + s.id_solicitud + ' - ' +
+                s.nombre + ' ' + s.apellido;
+
+            const tipo = document.createElement('p');
+            tipo.textContent = 'Tipo: ' +
+                (s.tipo === 'asistencia'
+                    ? 'Corrección de asistencia'
+                    : 'Cambio de horario');
+
+            const fecha = document.createElement('p');
+            fecha.textContent = 'Fecha de solicitud: ' + s.fecha_formateada;
+
+            const estado = document.createElement('p');
+            estado.textContent = 'Estado: ' + s.estado;
+
+            const motivo = document.createElement('p');
+            motivo.textContent = 'Motivo: ' + s.motivo;
+
+            tarjeta.append(titulo, tipo, fecha, estado, motivo);
+
+            if (s.tipo === 'asistencia') {
+                const datos = [
+                    ['Entrada anterior', s.entrada_anterior],
+                    ['Entrada solicitada', s.entrada_solicitada],
+                    ['Inicio de descanso anterior', s.inicio_descanso_anterior],
+                    ['Inicio de descanso solicitado', s.inicio_descanso_solicitado],
+                    ['Fin de descanso anterior', s.fin_descanso_anterior],
+                    ['Fin de descanso solicitado', s.fin_descanso_solicitado],
+                    ['Salida anterior', s.salida_anterior],
+                    ['Salida solicitada', s.salida_solicitada]
+                ];
+
+                datos.forEach(([etiqueta, valor]) => {
+                    const p = document.createElement('p');
+                    p.textContent = etiqueta + ': ' +
+                        (valor ? new Date(valor).toLocaleString('es-MX') : 'Sin cambio');
+                    tarjeta.appendChild(p);
+                });
+
+            } else {
+                const datos = [
+                    ['Día', s.dia_semana],
+                    ['Entrada anterior', s.hora_entrada_anterior],
+                    ['Entrada solicitada', s.hora_entrada_solicitada],
+                    ['Salida anterior', s.hora_salida_anterior],
+                    ['Salida solicitada', s.hora_salida_solicitada]
+                ];
+
+                datos.forEach(([etiqueta, valor]) => {
+                    const p = document.createElement('p');
+                    p.textContent = etiqueta + ': ' + (valor || 'Sin horario anterior');
+                    tarjeta.appendChild(p);
+                });
+            }
+
+            if (s.estado === 'pendiente') {
+                const comentario = document.createElement('textarea');
+                comentario.rows = 2;
+                comentario.placeholder = 'Comentario del administrador (obligatorio si rechazas)';
+                comentario.style.width = '100%';
+                comentario.style.boxSizing = 'border-box';
+
+                const autorizar = document.createElement('button');
+                autorizar.textContent = 'Autorizar solicitud';
+                autorizar.onclick = () =>
+                    resolverSolicitud(s.id_solicitud, 'autorizada', comentario.value);
+
+                const rechazar = document.createElement('button');
+                rechazar.textContent = 'Rechazar solicitud';
+                rechazar.style.background = '#a93226';
+                rechazar.onclick = () =>
+                    resolverSolicitud(s.id_solicitud, 'rechazada', comentario.value);
+
+                tarjeta.append(comentario, autorizar, rechazar);
+            } else {
+                const respuestaAdmin = document.createElement('p');
+                respuestaAdmin.textContent =
+                    'Comentario del administrador: ' +
+                    (s.comentario_administrador || 'Sin comentario');
+
+                tarjeta.appendChild(respuestaAdmin);
+            }
+
+            contenedor.appendChild(tarjeta);
+        });
+
+    } catch (error) {
+        contenedor.textContent = 'Error al cargar las solicitudes.';
+    }
+}
+
+async function resolverSolicitud(id, decision, comentario) {
+    if (decision === 'autorizada') {
+        if (!confirm('¿Deseas autorizar esta solicitud y aplicar el cambio?')) {
+            return;
+        }
+    } else {
+        if (!comentario.trim()) {
+            alert('Escribe el motivo del rechazo.');
+            return;
+        }
+
+        if (!confirm('¿Deseas rechazar esta solicitud?')) {
+            return;
+        }
+    }
+
+    try {
+        const respuesta = await fetch('/api/solicitudes/' + id + '/resolver', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ decision, comentario })
+        });
+
+        const resultado = await respuesta.json();
+
+        document.getElementById('mensaje').textContent = resultado.mensaje;
+
+        if (respuesta.ok) {
+            cargarSolicitudes();
+        }
+
+    } catch (error) {
+        document.getElementById('mensaje').textContent =
+            'No se pudo procesar la solicitud.';
+    }
+}
+
+function regresar() {
+    window.location.href = '/administrador.html';
+}
+
+async function cerrarSesion() {
+    await fetch('/api/logout', { method: 'POST' });
+    window.location.href = '/login';
+}
+
+iniciar();
+</script>
+
+</body>
+</html>

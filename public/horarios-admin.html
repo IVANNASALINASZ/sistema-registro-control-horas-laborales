@@ -1,0 +1,230 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administración de horarios</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+<div class="contenedor" style="max-width:750px;">
+    <h1>Sistema de Horas Laborales</h1>
+    <h2>Administración de horarios</h2>
+
+    <p id="bienvenida">Cargando administrador...</p>
+
+    <h3>Asignar horario a empleado</h3>
+
+    <form id="formHorario">
+
+        <label>Seleccionar empleado:</label>
+        <select id="empleado" required>
+            <option value="">Cargando empleados...</option>
+        </select>
+
+        <label>Día de la semana:</label>
+        <select id="dia" required>
+            <option value="">Selecciona un día</option>
+            <option value="lunes">Lunes</option>
+            <option value="martes">Martes</option>
+            <option value="miercoles">Miércoles</option>
+            <option value="jueves">Jueves</option>
+            <option value="viernes">Viernes</option>
+            <option value="sabado">Sábado</option>
+            <option value="domingo">Domingo</option>
+        </select>
+
+        <label>Hora de entrada:</label>
+        <input type="time" id="entrada" required>
+
+        <label>Hora de salida:</label>
+        <input type="time" id="salida" required>
+
+        <button type="submit">Guardar horario</button>
+    </form>
+
+    <p id="mensaje"></p>
+
+    <hr>
+
+    <h3>Consultar horarios</h3>
+
+    <label>Seleccionar empleado:</label>
+    <select id="empleadoConsulta">
+        <option value="">Selecciona un empleado</option>
+    </select>
+
+    <button onclick="cargarHorarios()">Consultar horarios</button>
+
+    <div id="listaHorarios"></div>
+
+    <hr>
+
+    <button onclick="regresar()">Regresar al panel</button>
+    <button onclick="cerrarSesion()">Cerrar sesión</button>
+</div>
+
+<script>
+async function iniciar() {
+    try {
+        const respuesta = await fetch('/api/usuario');
+
+        if (!respuesta.ok) {
+            window.location.href = '/login';
+            return;
+        }
+
+        const usuario = await respuesta.json();
+
+        if (usuario.rol !== 'admin') {
+            window.location.href = '/login';
+            return;
+        }
+
+        document.getElementById('bienvenida').textContent =
+            'Bienvenido: ' + usuario.nombre + ' ' + usuario.apellido;
+
+        cargarEmpleados();
+
+    } catch (error) {
+        document.getElementById('mensaje').textContent =
+            'No se pudo verificar la sesión.';
+    }
+}
+
+async function cargarEmpleados() {
+    try {
+        const respuesta = await fetch('/api/empleados');
+
+        if (!respuesta.ok) {
+            throw new Error('No se pudieron consultar los empleados.');
+        }
+
+        const empleados = await respuesta.json();
+
+        const asignar = document.getElementById('empleado');
+        const consultar = document.getElementById('empleadoConsulta');
+
+        asignar.replaceChildren();
+        consultar.replaceChildren();
+
+        asignar.add(new Option('Selecciona un empleado', ''));
+        consultar.add(new Option('Selecciona un empleado', ''));
+
+        empleados.filter(e => e.activo).forEach(e => {
+            const nombre = e.nombre + ' ' + e.apellido;
+
+            asignar.add(new Option(nombre, e.id_empleado));
+            consultar.add(new Option(nombre, e.id_empleado));
+        });
+
+    } catch (error) {
+        document.getElementById('mensaje').textContent = error.message;
+    }
+}
+
+document.getElementById('formHorario').addEventListener('submit',
+async function(e) {
+    e.preventDefault();
+
+    const datos = {
+        id_empleado: document.getElementById('empleado').value,
+        dia: document.getElementById('dia').value,
+        entrada: document.getElementById('entrada').value,
+        salida: document.getElementById('salida').value
+    };
+
+    if (datos.salida <= datos.entrada) {
+        document.getElementById('mensaje').textContent =
+            'La hora de salida debe ser posterior a la entrada.';
+        return;
+    }
+
+    try {
+        const respuesta = await fetch('/api/horarios', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(datos)
+        });
+
+        const resultado = await respuesta.json();
+
+        document.getElementById('mensaje').textContent =
+            resultado.mensaje;
+
+        if (respuesta.ok) {
+            this.reset();
+            document.getElementById('empleadoConsulta').value =
+                datos.id_empleado;
+            cargarHorarios();
+        }
+
+    } catch (error) {
+        document.getElementById('mensaje').textContent =
+            'Error al guardar el horario.';
+    }
+});
+
+async function cargarHorarios() {
+    const id = document.getElementById('empleadoConsulta').value;
+    const lista = document.getElementById('listaHorarios');
+
+    if (!id) {
+        lista.textContent = 'Selecciona un empleado.';
+        return;
+    }
+
+    try {
+        const respuesta = await fetch('/api/horarios/' + id);
+
+        if (!respuesta.ok) {
+            lista.textContent = 'No se pudieron consultar los horarios.';
+            return;
+        }
+
+        const horarios = await respuesta.json();
+        lista.replaceChildren();
+
+        if (horarios.length === 0) {
+            lista.textContent = 'Este empleado no tiene horarios asignados.';
+            return;
+        }
+
+        horarios.forEach(h => {
+            const elemento = document.createElement('div');
+            elemento.style.padding = '12px';
+            elemento.style.marginTop = '10px';
+            elemento.style.border = '1px solid #d5dce5';
+            elemento.style.borderRadius = '8px';
+
+            const texto = document.createElement('p');
+            texto.textContent =
+                h.dia_semana.toUpperCase() +
+                ' | Entrada: ' + h.hora_entrada +
+                ' | Salida: ' + h.hora_salida;
+
+            elemento.appendChild(texto);
+            lista.appendChild(elemento);
+        });
+
+    } catch (error) {
+        lista.textContent = 'Error al consultar horarios.';
+    }
+}
+
+function regresar() {
+    window.location.href = '/administrador.html';
+}
+
+async function cerrarSesion() {
+    await fetch('/api/logout', { method: 'POST' });
+    window.location.href = '/login';
+}
+
+iniciar();
+</script>
+
+</body>
+</html>

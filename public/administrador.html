@@ -1,0 +1,394 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel del Administrador</title>
+    <link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+
+<div class="contenedor" style="max-width:750px;">
+
+    <h1>Sistema de Horas Laborales</h1>
+    <h2>Panel del Administrador</h2>
+
+    <p id="bienvenida">Cargando...</p>
+    
+    <div class="dashboard">
+
+        <div class="tarjeta-dashboard"
+            onclick="document.getElementById('listaEmpleados').scrollIntoView({behavior:'smooth'})">
+
+            <h3>Empleados registrados</h3>
+            <p id="totalEmpleados">0</p>
+
+            <small>Ver empleados</small>
+        </div>
+
+        <div class="tarjeta-dashboard"
+            onclick="document.getElementById('listaEmpleados').scrollIntoView({behavior:'smooth'})">
+
+            <h3>Empleados activos</h3>
+            <p id="empleadosActivos">0</p>
+
+            <small>Ver empleados activos</small>
+        </div>
+
+        <div class="tarjeta-dashboard"
+            onclick="window.location.href='/solicitudes-admin.html'">
+
+            <h3>Solicitudes pendientes</h3>
+            <p id="solicitudesPendientes">0</p>
+
+            <small>Revisar solicitudes</small>
+        </div>
+
+        <div class="tarjeta-dashboard"
+            onclick="window.location.href='/reportes-admin.html'">
+
+            <h3>Jornadas pendientes</h3>
+            <p id="jornadasPendientes">0</p>
+
+            <small>Consultar reportes</small>
+        </div>
+
+    </div>
+
+    <hr>
+
+    <h3>Registrar empleado</h3>
+
+    <form id="formEmpleado">
+
+        <label>Nombre:</label>
+        <input type="text" id="nombre" required>
+
+        <label>Apellido:</label>
+        <input type="text" id="apellido" required>
+
+        <label>Teléfono:</label>
+        <input type="text" id="telefono">
+
+        <label>Correo electrónico:</label>
+        <input type="email" id="correo">
+
+        <label>Nombre de usuario:</label>
+        <input type="text" id="usuario" required>
+
+        <label>Contraseña:</label>
+        <input type="password" id="contrasena" minlength="8" required>
+
+        <button type="submit">Registrar empleado</button>
+
+    </form>
+
+    <p id="mensaje"></p>
+
+    <hr>
+
+    <h3>Empleados registrados</h3>
+
+    <input
+        type="text"
+        id="buscarEmpleado"
+        placeholder="Buscar empleado por nombre, apellido o usuario..."
+    >
+    <div id="listaEmpleados">
+        Cargando empleados...
+    </div>
+
+    <hr>
+
+    <h3>Otras funciones</h3>
+
+    <button onclick="window.location.href='/archivos.html'">
+        Administrar archivos PDF y Excel
+    </button>
+
+   <button onclick="window.location.href='/horarios-admin.html'">
+        Administrar horarios laborales
+    </button>
+   
+    <button onclick="window.location.href='/historial-admin.html'">
+        Consultar historial de cambios
+    </button>
+    
+    <button onclick="window.location.href='/reportes-admin.html'">
+        Consultar reportes semanales
+    </button>
+
+    <button onclick="cerrarSesion()">Cerrar sesión</button>
+
+</div>
+
+<script>
+
+// VERIFICAR ADMINISTRADOR
+async function cargarUsuario() {
+    const respuesta = await fetch('/api/usuario');
+
+    if (!respuesta.ok) {
+        window.location.href = '/login';
+        return;
+    }
+
+    const usuario = await respuesta.json();
+
+    if (usuario.rol !== 'admin') {
+        window.location.href = '/login';
+        return;
+    }
+
+    document.getElementById('bienvenida').textContent =
+        'Bienvenido: ' + usuario.nombre + ' ' + usuario.apellido;
+
+    cargarEmpleados();
+}
+
+// REGISTRAR EMPLEADO
+document.getElementById('formEmpleado')
+.addEventListener('submit', async (e) => {
+
+    e.preventDefault();
+
+    const datos = {
+        nombre: document.getElementById('nombre').value,
+        apellido: document.getElementById('apellido').value,
+        telefono: document.getElementById('telefono').value,
+        correo: document.getElementById('correo').value,
+        usuario: document.getElementById('usuario').value,
+        contrasena: document.getElementById('contrasena').value
+    };
+
+    try {
+        const respuesta = await fetch('/api/empleados', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(datos)
+        });
+
+        const resultado = await respuesta.json();
+
+        document.getElementById('mensaje').textContent =
+            resultado.mensaje;
+
+        if (respuesta.ok) {
+            document.getElementById('formEmpleado').reset();
+            cargarEmpleados();
+        }
+
+    } catch (error) {
+        document.getElementById('mensaje').textContent =
+            'Error al registrar empleado.';
+    }
+});
+
+// CARGAR ESTADÍSTICAS DEL PANEL
+async function cargarDashboard() {
+    try {
+
+        // Consultar empleados
+        const respuestaEmpleados = await fetch('/api/empleados');
+        const empleados = await respuestaEmpleados.json();
+
+        if (!respuestaEmpleados.ok) {
+            throw new Error('No se pudieron consultar los empleados.');
+        }
+
+        document.getElementById('totalEmpleados').textContent =
+            empleados.length;
+
+        document.getElementById('empleadosActivos').textContent =
+            empleados.filter(emp => emp.activo).length;
+
+        // Consultar solicitudes
+        const respuestaSolicitudes = await fetch('/api/solicitudes-pendientes');
+        const solicitudes = await respuestaSolicitudes.json();
+
+        if (!respuestaSolicitudes.ok) {
+            throw new Error('No se pudieron consultar las solicitudes.');
+        }
+
+        document.getElementById('solicitudesPendientes').textContent =
+            solicitudes.filter(s => s.estado === 'pendiente').length;
+
+        // Consultar jornadas pendientes
+        const respuestaJornadas = await fetch('/api/dashboard/jornadas-pendientes');
+        const jornadas = await respuestaJornadas.json();
+
+        if (!respuestaJornadas.ok) {
+            throw new Error('No se pudieron consultar las jornadas.');
+        }
+
+        document.getElementById('jornadasPendientes').textContent =
+            jornadas.total;
+
+    } catch (error) {
+        console.error('Error al cargar el dashboard:', error);
+    }
+}
+
+// GUARDAR EMPLEADOS PARA LA BUSQUEDA
+let empleadosCargados = [];
+
+// MOSTRAR EMPLEADOS
+function mostrarEmpleados(empleados) {
+
+    const contenedor = document.getElementById('listaEmpleados');
+    contenedor.innerHTML = '';
+
+    if (empleados.length === 0) {
+        contenedor.textContent = empleadosCargados.length === 0
+            ? 'No hay empleados registrados.'
+            : 'No se encontraron empleados.';
+        return;
+    }
+
+    empleados.forEach(emp => {
+
+        const elemento = document.createElement('div');
+
+        elemento.style.border = '1px solid #d5dce5';
+        elemento.style.padding = '15px';
+        elemento.style.marginBottom = '12px';
+        elemento.style.borderRadius = '8px';
+        elemento.style.background = '#f8fbff';
+
+        const informacion = document.createElement('p');
+
+        informacion.textContent =
+            emp.nombre + ' ' + emp.apellido +
+            ' | Usuario: ' + emp.usuario +
+            ' | Estado: ' + (emp.activo ? 'Activo' : 'Inactivo');
+
+        elemento.appendChild(informacion);
+
+        // BOTÓN VER FICHA
+        const botonFicha = document.createElement('button');
+        botonFicha.textContent = 'Ver ficha';
+        botonFicha.onclick = () => {
+            window.location.href =
+                '/ficha-empleado.html?id=' + emp.id_empleado;
+        };
+
+        elemento.appendChild(botonFicha);
+
+        // BOTÓN EDITAR
+        const botonEditar = document.createElement('button');
+        botonEditar.textContent = 'Editar';
+        botonEditar.onclick = () => editarEmpleado(emp);
+
+        elemento.appendChild(botonEditar);
+
+        // BOTÓN ACTIVAR O DESACTIVAR
+        const botonEstado = document.createElement('button');
+        botonEstado.textContent = emp.activo ? 'Desactivar' : 'Activar';
+        botonEstado.onclick = () => cambiarEstadoEmpleado(emp);
+
+        elemento.appendChild(botonEstado);
+
+        contenedor.appendChild(elemento);
+    });
+}
+
+// CARGAR EMPLEADOS
+async function cargarEmpleados() {
+
+    const contenedor = document.getElementById('listaEmpleados');
+
+    try {
+        const respuesta = await fetch('/api/empleados');
+        const empleados = await respuesta.json();
+
+        if (!respuesta.ok) {
+            contenedor.textContent = 'No se pudieron consultar los empleados.';
+            return;
+        }
+
+        empleadosCargados = empleados;
+
+        const buscador = document.getElementById('buscarEmpleado');
+        const termino = buscador.value.toLowerCase().trim();
+
+        const filtrados = empleadosCargados.filter(emp =>
+            `${emp.nombre} ${emp.apellido} ${emp.usuario}`
+                .toLowerCase()
+                .includes(termino)
+        );
+
+        mostrarEmpleados(filtrados);
+
+    } catch (error) {
+        contenedor.textContent = 'Error al cargar empleados.';
+    }
+}
+
+// BUSQUEDA EN TIEMPO REAL
+document.getElementById('buscarEmpleado').addEventListener('keyup', () => {
+
+    const termino = document.getElementById('buscarEmpleado')
+        .value.toLowerCase().trim();
+
+    const filtrados = empleadosCargados.filter(emp =>
+        `${emp.nombre} ${emp.apellido} ${emp.usuario}`
+            .toLowerCase()
+            .includes(termino)
+    );
+
+    mostrarEmpleados(filtrados);
+});
+
+// ACTIVAR O DESACTIVAR EMPLEADO
+async function cambiarEstadoEmpleado(emp) {
+
+    const accion = emp.activo ? 'desactivar' : 'activar';
+
+    const confirmar = confirm(
+        '¿Estás seguro de que deseas ' + accion +
+        ' a ' + emp.nombre + ' ' + emp.apellido + '?'
+    );
+
+    if (!confirmar) return;
+
+    try {
+
+        const respuesta = await fetch(
+            '/api/empleados/' + emp.id_empleado + '/estado',
+            {
+                method: 'PUT'
+            }
+        );
+
+        const resultado = await respuesta.json();
+
+        document.getElementById('mensaje').textContent =
+            resultado.mensaje;
+
+        if (respuesta.ok) {
+            cargarEmpleados();
+        }
+
+    } catch (error) {
+
+        document.getElementById('mensaje').textContent =
+            'Error al cambiar el estado del empleado.';
+    }
+}
+// CERRAR SESION
+async function cerrarSesion() {
+    await fetch('/api/logout', { method: 'POST' });
+    window.location.href = '/login';
+}
+
+cargarUsuario();
+cargarDashboard();
+
+</script>
+
+</body>
+</html>
+

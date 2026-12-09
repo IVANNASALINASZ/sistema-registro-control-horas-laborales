@@ -1,0 +1,188 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel del Empleado</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+<div class="contenedor" style="max-width:750px;">
+
+    <h1>Sistema de Horas Laborales</h1>
+    <h2>Panel del Empleado</h2>
+
+    <p id="bienvenida">Cargando usuario...</p>
+
+    <hr>
+
+    <h3>Registro de asistencia</h3>
+
+    <p>Registra tus actividades durante tu jornada laboral.</p>
+
+    <button id="btnEntrada" onclick="registrar('entrada')">
+        Registrar entrada
+    </button>
+
+    <button id="btnInicioDescanso" onclick="registrar('inicio-descanso')">
+        Iniciar descanso
+    </button>
+
+    <button id="btnFinDescanso" onclick="registrar('fin-descanso')">
+        Terminar descanso
+    </button>
+
+    <button id="btnSalida" onclick="registrar('salida')">
+        Registrar salida
+    </button>
+
+    <p id="mensaje"></p>
+
+    <hr>
+
+    <h3>Mis jornadas</h3>
+
+    <button onclick="cargarJornadas()">Actualizar historial</button>
+
+    <div id="historial">
+        Cargando jornadas...
+    </div>
+
+    <hr>
+
+    <h3>Solicitudes de modificación</h3>
+
+    <p>Podrás solicitar correcciones de tus registros y cambios de horario. El administrador deberá autorizarlos.</p>
+
+    <button onclick="window.location.href='/solicitudes.html'">
+        Consultar y solicitar modificaciones
+    </button>
+
+    <hr>
+
+    <button onclick="cerrarSesion()">Cerrar sesión</button>
+
+</div>
+
+<script>
+
+// VERIFICAR USUARIO
+async function cargarUsuario() {
+    try {
+        const respuesta = await fetch('/api/usuario');
+
+        if (!respuesta.ok) {
+            window.location.href = '/login';
+            return;
+        }
+
+        const usuario = await respuesta.json();
+
+        if (usuario.rol !== 'empleado') {
+            window.location.href = '/login';
+            return;
+        }
+
+        document.getElementById('bienvenida').textContent =
+            'Bienvenido: ' + usuario.nombre + ' ' + usuario.apellido;
+
+        cargarJornadas();
+
+    } catch (error) {
+        document.getElementById('mensaje').textContent =
+            'No se pudo verificar la sesión.';
+    }
+}
+
+// REGISTRAR ACTIVIDAD
+async function registrar(tipo) {
+    const mensaje = document.getElementById('mensaje');
+
+    try {
+        const respuesta = await fetch('/api/jornadas/' + tipo, {
+            method: 'POST'
+        });
+
+        const resultado = await respuesta.json();
+
+        mensaje.textContent = resultado.mensaje;
+
+        if (respuesta.ok) {
+            cargarJornadas();
+        }
+
+    } catch (error) {
+        mensaje.textContent = 'Error al registrar la actividad.';
+    }
+}
+
+// CONSULTAR HISTORIAL
+async function cargarJornadas() {
+    const historial = document.getElementById('historial');
+
+    try {
+        const respuesta = await fetch('/api/mis-jornadas');
+
+        if (!respuesta.ok) {
+            historial.textContent = 'No se pudo consultar el historial.';
+            return;
+        }
+
+        const jornadas = await respuesta.json();
+
+        historial.replaceChildren();
+
+        if (jornadas.length === 0) {
+            historial.textContent = 'Todavía no tienes jornadas registradas.';
+            return;
+        }
+
+        jornadas.forEach(jornada => {
+            const elemento = document.createElement('div');
+
+            const titulo = document.createElement('h4');
+            titulo.textContent = 'Fecha: ' + jornada.fecha;
+
+            const entrada = document.createElement('p');
+            entrada.textContent = 'Entrada: ' + (jornada.hora_entrada || 'Pendiente');
+
+            const inicio = document.createElement('p');
+            inicio.textContent = 'Inicio de descanso: ' +
+                (jornada.hora_inicio_descanso || 'No registrado');
+
+            const fin = document.createElement('p');
+            fin.textContent = 'Fin de descanso: ' +
+                (jornada.hora_fin_descanso || 'No registrado');
+
+            const salida = document.createElement('p');
+            salida.textContent = 'Salida: ' + (jornada.hora_salida || 'Pendiente');
+
+            const estado = document.createElement('p');
+            estado.textContent = 'Estado: ' + jornada.estado;
+
+            elemento.append(titulo, entrada, inicio, fin, salida, estado);
+            historial.appendChild(elemento);
+
+            const separador = document.createElement('hr');
+            historial.appendChild(separador);
+        });
+
+    } catch (error) {
+        historial.textContent = 'Error al consultar las jornadas.';
+    }
+}
+
+// CERRAR SESION
+async function cerrarSesion() {
+    await fetch('/api/logout', { method: 'POST' });
+    window.location.href = '/login';
+}
+
+cargarUsuario();
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,263 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reportes semanales</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+<div class="contenedor" style="max-width:850px;">
+    <h1>Sistema de Horas Laborales</h1>
+    <h2>Reportes semanales</h2>
+
+    <p id="bienvenida">Cargando administrador...</p>
+
+    <label>Seleccionar empleado:</label>
+    <select id="empleado" required>
+        <option value="">Cargando empleados...</option>
+    </select>
+
+    <label>Fecha inicial de la semana:</label>
+    <input type="date" id="fechaInicio" required>
+
+    <button onclick="generarReporte()">Generar reporte</button>
+    <button onclick="descargarPDF()">
+        Descargar reporte en PDF
+    </button>
+    <button onclick="descargarExcel()">
+        Descargar reporte en Excel
+    </button>
+
+    <p id="mensaje"></p>
+
+    <hr>
+
+    <h3>Resultado del reporte</h3>
+
+    <div id="resultado">
+        Selecciona un empleado y una semana para consultar sus horas.
+    </div>
+
+    <hr>
+
+    <button onclick="regresar()">Regresar al panel</button>
+    <button onclick="cerrarSesion()">Cerrar sesión</button>
+</div>
+
+<script>
+async function iniciar() {
+    try {
+        const respuesta = await fetch('/api/usuario');
+
+        if (!respuesta.ok) {
+            window.location.href = '/login';
+            return;
+        }
+
+        const usuario = await respuesta.json();
+
+        if (usuario.rol !== 'admin') {
+            window.location.href = '/login';
+            return;
+        }
+
+        document.getElementById('bienvenida').textContent =
+            'Bienvenido: ' + usuario.nombre + ' ' + usuario.apellido;
+
+        await cargarEmpleados();
+
+        // Seleccionar el lunes de la semana actual
+        const hoy = new Date();
+        const dia = (hoy.getDay() + 6) % 7;
+        hoy.setDate(hoy.getDate() - dia);
+
+        document.getElementById('fechaInicio').value =
+            formatoFecha(hoy);
+
+    } catch (error) {
+        document.getElementById('mensaje').textContent =
+            'No se pudo iniciar el módulo.';
+    }
+}
+
+function formatoFecha(fecha) {
+    const anio = fecha.getFullYear();
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    const dia = String(fecha.getDate()).padStart(2, '0');
+
+    return anio + '-' + mes + '-' + dia;
+}
+
+async function cargarEmpleados() {
+    const respuesta = await fetch('/api/empleados');
+
+    if (!respuesta.ok) {
+        throw new Error('No se pudieron consultar los empleados.');
+    }
+
+    const empleados = await respuesta.json();
+    const selector = document.getElementById('empleado');
+
+    selector.replaceChildren();
+    selector.add(new Option('Selecciona un empleado', ''));
+
+    empleados.filter(e => e.activo).forEach(e => {
+        selector.add(new Option(
+            e.nombre + ' ' + e.apellido,
+            e.id_empleado
+        ));
+    });
+}
+
+async function generarReporte() {
+    const id = document.getElementById('empleado').value;
+    const fecha = document.getElementById('fechaInicio').value;
+    const resultado = document.getElementById('resultado');
+    const mensaje = document.getElementById('mensaje');
+
+    if (!id || !fecha) {
+        mensaje.textContent = 'Selecciona un empleado y una fecha.';
+        return;
+    }
+
+    resultado.textContent = 'Generando reporte...';
+    mensaje.textContent = '';
+
+    try {
+        const respuesta = await fetch(
+            '/api/reportes/semanal?id_empleado=' +
+            encodeURIComponent(id) +
+            '&fecha_inicio=' +
+            encodeURIComponent(fecha)
+        );
+
+        const datos = await respuesta.json();
+
+        if (!respuesta.ok) {
+            resultado.textContent = datos.mensaje ||
+                'No se pudo generar el reporte.';
+            return;
+        }
+
+        resultado.replaceChildren();
+
+        const titulo = document.createElement('h3');
+        titulo.textContent =
+            'Reporte de ' + datos.empleado.nombre + ' ' +
+            datos.empleado.apellido;
+
+        const periodo = document.createElement('p');
+        periodo.textContent =
+            'Periodo: ' + datos.fecha_inicio +
+            ' al ' + datos.fecha_fin;
+
+        const tabla = document.createElement('table');
+        tabla.style.width = '100%';
+        tabla.style.borderCollapse = 'collapse';
+
+        const encabezado = document.createElement('tr');
+
+        [
+            'Fecha', 'Entrada', 'Inicio descanso',
+            'Fin descanso', 'Salida', 'Horas', 'Estado'
+        ].forEach(texto => {
+            const th = document.createElement('th');
+            th.textContent = texto;
+            th.style.padding = '8px';
+            th.style.border = '1px solid #d5dce5';
+            encabezado.appendChild(th);
+        });
+
+        tabla.appendChild(encabezado);
+
+        datos.jornadas.forEach(j => {
+            const fila = document.createElement('tr');
+
+            [
+                j.fecha,
+                j.entrada || '-',
+                j.inicio_descanso || '-',
+                j.fin_descanso || '-',
+                j.salida || '-',
+                j.horas_trabajadas,
+                j.estado
+            ].forEach(texto => {
+                const td = document.createElement('td');
+                td.textContent = texto;
+                td.style.padding = '8px';
+                td.style.border = '1px solid #d5dce5';
+                fila.appendChild(td);
+            });
+
+            tabla.appendChild(fila);
+        });
+
+        const total = document.createElement('h3');
+        total.textContent =
+            'Total de horas trabajadas: ' +
+            datos.total_horas;
+
+        resultado.append(titulo, periodo, tabla, total);
+
+    } catch (error) {
+        resultado.textContent = 'Error al generar el reporte.';
+    }
+}
+
+function descargarPDF() {
+
+    const id = document.getElementById('empleado').value;
+    const fecha = document.getElementById('fechaInicio').value;
+    const mensaje = document.getElementById('mensaje');
+
+    if (!id || !fecha) {
+        mensaje.textContent = 'Selecciona un empleado y una fecha.';
+        return;
+    }
+
+    const url =
+        '/api/reportes/semanal/pdf?id_empleado=' +
+        encodeURIComponent(id) +
+        '&fecha_inicio=' +
+        encodeURIComponent(fecha);
+
+    window.location.href = url;
+}
+
+function descargarExcel() {
+
+    const id = document.getElementById('empleado').value;
+    const fecha = document.getElementById('fechaInicio').value;
+    const mensaje = document.getElementById('mensaje');
+
+    if (!id || !fecha) {
+        mensaje.textContent = 'Selecciona un empleado y una fecha.';
+        return;
+    }
+
+    const url =
+        '/api/reportes/semanal/excel?id_empleado=' +
+        encodeURIComponent(id) +
+        '&fecha_inicio=' +
+        encodeURIComponent(fecha);
+
+    window.location.href = url;
+}
+
+function regresar() {
+    window.location.href = '/administrador.html';
+}
+
+async function cerrarSesion() {
+    await fetch('/api/logout', { method: 'POST' });
+    window.location.href = '/login';
+}
+
+iniciar();
+</script>
+
+</body>
+</html>

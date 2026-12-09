@@ -1,0 +1,272 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administrar archivos</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #fff0f5;
+            margin: 0;
+            padding: 25px;
+            color: #444;
+        }
+
+        .contenedor {
+            max-width: 750px;
+            margin: 40px auto;
+            padding: 30px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 12px rgba(214, 112, 147, 0.18);
+        }
+
+        h1, h2, h3 {
+            text-align: center;
+            color: #c05a83;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-top: 12px;
+            box-sizing: border-box;
+            border: 1px solid #efc2d3;
+            border-radius: 8px;
+            background: #fff8fb;
+            color: #444;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 12px;
+            border: none;
+            border-radius: 8px;
+            background: #d979a0;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #bd5e86;
+        }
+
+        .mensaje {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .archivo {
+            padding: 15px;
+            margin-top: 12px;
+            background: #fff5f9;
+            border: 1px solid #efc2d3;
+            border-radius: 10px;
+        }
+
+        .archivo p {
+            overflow-wrap: anywhere;
+        }
+    </style>
+
+</head>
+
+<body>
+
+    <div class="contenedor">
+
+        <h1>Administración de archivos</h1>
+
+        <h2>Subir archivo PDF o Excel</h2>
+
+        <form id="formArchivo">
+
+            <input
+                type="file"
+                id="archivo"
+                name="archivo"
+                accept=".pdf,.xlsx,.xls"
+                required
+            >
+
+            <button type="submit">Subir archivo</button>
+
+        </form>
+
+        <div id="mensaje" class="mensaje" role="status"></div>
+
+        <h2>Archivos guardados</h2>
+
+        <div id="listaArchivos">
+            Cargando archivos...
+        </div>
+
+    </div>
+    <script>
+
+    // SUBIR ARCHIVOS
+    document.getElementById('formArchivo').addEventListener('submit', async (e) => {
+
+        e.preventDefault();
+
+        const archivo = document.getElementById('archivo').files[0];
+        const mensaje = document.getElementById('mensaje');
+
+        if (!archivo) {
+            mensaje.textContent = 'Selecciona un archivo.';
+            return;
+        }
+
+        const datos = new FormData();
+        datos.append('archivo', archivo);
+
+        try {
+
+            const respuesta = await fetch('/api/archivos/subir', {
+                method: 'POST',
+                body: datos
+            });
+
+            const texto = await respuesta.text();
+            console.log('Respuesta del servidor:', texto);
+            mensaje.textContent = texto;
+
+            if (respuesta.ok) {
+                mensaje.style.background = '#d9f2df';
+                mensaje.style.color = '#216b35';
+                document.getElementById('formArchivo').reset();
+            } else {
+                mensaje.style.background = '#f8d7da';
+                mensaje.style.color = '#842029';
+            }
+
+        } catch (error) {
+
+            mensaje.textContent = 'Error al subir el archivo.';
+            mensaje.style.background = '#f8d7da';
+            mensaje.style.color = '#842029';
+
+        }
+
+    });
+
+    </script>
+    <script>
+
+    // MOSTRAR ARCHIVOS GUARDADOS
+    async function cargarArchivos() {
+
+        const lista = document.getElementById('listaArchivos');
+
+        try {
+
+            const respuesta = await fetch('/api/archivos');
+
+            if (!respuesta.ok) {
+                lista.textContent = 'No se pudieron consultar los archivos.';
+                return;
+            }
+
+            const archivos = await respuesta.json();
+
+            lista.innerHTML = '';
+
+            if (archivos.length === 0) {
+                lista.textContent = 'Todavía no hay archivos guardados.';
+                return;
+            }
+
+            archivos.forEach(archivo => {
+
+                const elemento = document.createElement('div');
+                elemento.className = 'archivo';
+
+                const nombre = document.createElement('p');
+                nombre.textContent = archivo.nombre_archivo;
+
+                const tipo = document.createElement('p');
+                tipo.textContent = 'Tipo: ' + archivo.tipo_archivo;
+
+                const boton = document.createElement('button');
+                boton.textContent = 'Descargar';
+
+                boton.onclick = () => {
+                    window.location.href =
+                        '/api/archivos/descargar/' + archivo.id_archivo;
+                };
+
+                
+                elemento.appendChild(nombre);
+                elemento.appendChild(tipo);
+                elemento.appendChild(boton);
+
+                // BOTON PARA ELIMINAR
+                const botonEliminar = document.createElement('button');
+                botonEliminar.textContent = 'Eliminar';
+
+                botonEliminar.style.background = '#c05a83';
+
+                botonEliminar.onclick = async () => {
+
+                    const confirmar = confirm(
+                        '¿Estás segura de que deseas eliminar este archivo?'
+                    );
+
+                    if (!confirmar) {
+                        return;
+                    }
+
+                    try {
+
+                        const respuesta = await fetch(
+                            '/api/archivos/' + archivo.id_archivo,
+                            {
+                                method: 'DELETE'
+                            }
+                        );
+
+                        const resultado = await respuesta.json();
+
+                        alert(resultado.mensaje);
+
+                        if (respuesta.ok) {
+                            cargarArchivos();
+                        }
+
+                    } catch (error) {
+
+                        alert('No se pudo eliminar el archivo.');
+
+                    }
+
+                };
+
+                elemento.appendChild(botonEliminar);
+
+
+                lista.appendChild(elemento);
+
+            });
+
+        } catch (error) {
+
+            lista.textContent = 'Error al cargar los archivos.';
+
+        }
+    }
+
+    // CARGAR AL ABRIR LA PAGINA
+    cargarArchivos();
+
+    </script>
+</body>
+</html>
+```

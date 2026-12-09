@@ -1,0 +1,270 @@
+
+/* =================================
+   DISEÑO GENERAL ROSA
+================================= */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #fff0f6, #fce4ec);
+    margin: 0;
+    padding: 25px;
+    color: #59404d;
+}
+
+/* CONTENEDORES */
+
+.contenedor {
+    width: 100%;
+    max-width: 480px;
+    margin: 55px auto;
+    padding: 32px;
+    background: #ffffff;
+    border-radius: 20px;
+    box-shadow: 0 8px 28px rgba(190, 100, 145, 0.13);
+    border: 1px solid #f8dce9;
+}
+
+/* TITULOS */
+
+h1 {
+    text-align: center;
+    color: #a84372;
+    font-size: 27px;
+    margin-bottom: 10px;
+}
+
+h2 {
+    text-align: center;
+    color: #c05b8d;
+    font-size: 21px;
+    margin-bottom: 25px;
+}
+
+h3 {
+    color: #a84372;
+    margin-top: 25px;
+}
+
+/* TEXTOS */
+
+p {
+    line-height: 1.6;
+}
+
+label {
+    display: block;
+    margin-top: 16px;
+    margin-bottom: 6px;
+    font-weight: 600;
+    color: #744b60;
+}
+
+/* CAMPOS */
+
+input,
+select,
+textarea {
+    width: 100%;
+    padding: 12px;
+    margin-top: 5px;
+    border: 1px solid #edc5d8;
+    border-radius: 10px;
+    background: #fffafd;
+    color: #59404d;
+    font-size: 15px;
+    outline: none;
+    transition: 0.2s;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: #d77da9;
+    box-shadow: 0 0 0 3px rgba(215, 125, 169, 0.15);
+}
+
+textarea {
+    resize: vertical;
+    min-height: 90px;
+}
+
+/* BOTONES */
+
+button {
+    width: 100%;
+    margin-top: 18px;
+    padding: 13px;
+    background: #d77da9;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 600;
+    transition: 0.2s;
+}
+
+button:hover {
+    background: #bd5f91;
+    transform: translateY(-1px);
+}
+
+/* SEPARADORES */
+
+hr {
+    border: none;
+    border-top: 1px solid #f2d6e3;
+    margin: 28px 0;
+}
+
+/* MENSAJES */
+
+#mensaje {
+    text-align: center;
+    color: #bd4779;
+    margin-top: 15px;
+    font-weight: 600;
+}
+
+#bienvenida {
+    background: #fff0f6;
+    padding: 12px;
+    border-radius: 10px;
+    color: #a84372;
+    text-align: center;
+    font-weight: 600;
+}
+
+/* TABLAS */
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+    background: white;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+th {
+    background: #f3c6dc;
+    color: #783c5c;
+    padding: 12px;
+    text-align: left;
+}
+
+td {
+    padding: 11px;
+    border-bottom: 1px solid #f5e1eb;
+}
+
+tr:nth-child(even) {
+    background: #fff7fa;
+}
+
+/* TARJETAS */
+
+.tarjeta {
+    background: #fff7fa;
+    border: 1px solid #f3d3e2;
+    border-radius: 13px;
+    padding: 16px;
+    margin-bottom: 15px;
+}
+
+/* ENLACES */
+
+a {
+    color: #bd5f91;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+/* DISEÑO PARA CELULAR */
+
+@media (max-width: 600px) {
+
+    body {
+        padding: 12px;
+    }
+
+    .contenedor {
+        margin: 20px auto;
+        padding: 20px;
+    }
+
+    h1 {
+        font-size: 23px;
+    }
+
+    h2 {
+        font-size: 19px;
+    }
+
+    table {
+        display: block;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+}
+
+/* PANEL DE ESTADÍSTICAS */
+.dashboard {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+    margin: 25px 0;
+}
+
+.tarjeta-dashboard {
+    background: #fff0f6;
+    border: 1px solid #f2bfd5;
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+}
+
+.tarjeta-dashboard h3 {
+    color: #a04470;
+    font-size: 16px;
+    margin-bottom: 10px;
+}
+
+.tarjeta-dashboard p {
+    color: #c0447c;
+    font-size: 30px;
+    font-weight: bold;
+    margin: 0;
+}
+
+@media (max-width: 500px) {
+    .dashboard {
+        grid-template-columns: 1fr;
+    }
+}
+/* EFECTO DE TARJETAS INTERACTIVAS */
+.tarjeta-dashboard {
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tarjeta-dashboard:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 6px 14px rgba(192, 68, 124, 0.20);
+}
+
+.tarjeta-dashboard small {
+    display: block;
+    color: #a04470;
+    margin-top: 10px;
+    font-weight: bold;
+}

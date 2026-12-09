@@ -1,0 +1,365 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ficha del empleado</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+<div class="contenedor" style="max-width: 800px;">
+
+    <h1>Sistema de Registro y Control de Horas Laborales</h1>
+    <h2>Ficha individual del empleado</h2>
+
+    <p id="mensaje">Cargando información...</p>
+
+    <div id="ficha" style="display:none;">
+
+        <h3>Datos del empleado</h3>
+        <p><strong>Nombre:</strong> <span id="nombre"></span></p>
+        <p><strong>Apellido:</strong> <span id="apellido"></span></p>
+        <p><strong>Usuario:</strong> <span id="usuario"></span></p>
+        <p><strong>Estado:</strong> <span id="estado"></span></p>
+        <p><strong>Teléfono:</strong> <span id="telefono"></span></p>
+        <p><strong>Correo electrónico:</strong> <span id="correo"></span></p>
+
+        <hr>
+
+        <h3>Horario laboral asignado</h3>
+        <div id="horario">
+            Consultando horario...
+        </div>
+
+        <hr>
+
+        <hr>
+
+        <h3>Resumen semanal de horas</h3>
+
+        <label>Seleccionar semana:</label>
+        <input type="date" id="fechaResumen">
+
+        <button onclick="cargarResumenSemanal()">
+            Consultar resumen
+        </button>
+
+        <div id="resumenSemanal">
+
+            <p><strong>Total de horas:</strong> <span id="totalHoras">00:00</span></p>
+
+            <p><strong>Jornadas completadas:</strong> <span id="jornadasCompletas">0</span></p>
+
+            <p><strong>Jornadas pendientes:</strong> <span id="jornadasPendientes">0</span></p>
+
+        </div>
+
+        <hr>
+
+        <h3>Registros de asistencia</h3>
+        <div id="asistencias">
+            Consultando asistencias...
+        </div>
+
+    </div>
+
+    <button onclick="regresar()">Regresar al panel</button>
+
+    <button onclick="cerrarSesion()">Cerrar sesión</button>
+
+</div>
+
+<script>
+
+async function cargarFicha() {
+
+    const mensaje = document.getElementById('mensaje');
+
+    const parametros = new URLSearchParams(window.location.search);
+    const idEmpleado = parametros.get('id');
+
+    if (!idEmpleado || !/^\d+$/.test(idEmpleado) || Number(idEmpleado) <= 0) {
+        mensaje.textContent = 'No se indicó un empleado válido.';
+        return;
+    }
+
+    try {
+
+        const respuestaUsuario = await fetch('/api/usuario');
+
+        if (!respuestaUsuario.ok) {
+            window.location.href = '/login';
+            return;
+        }
+
+        const usuarioActual = await respuestaUsuario.json();
+
+        if (usuarioActual.rol !== 'admin') {
+            window.location.href = '/login';
+            return;
+        }
+
+        const respuesta = await fetch(
+            '/api/empleados/' + encodeURIComponent(idEmpleado)
+        );
+
+        const empleado = await respuesta.json();
+
+        if (!respuesta.ok) {
+            mensaje.textContent =
+                empleado.mensaje || 'No se encontró el empleado.';
+            return;
+        }
+
+        document.getElementById('nombre').textContent = empleado.nombre || '-';
+        document.getElementById('apellido').textContent = empleado.apellido || '-';
+        document.getElementById('usuario').textContent = empleado.usuario || '-';
+        document.getElementById('estado').textContent = empleado.activo ? 'Activo' : 'Inactivo';
+        document.getElementById('telefono').textContent = empleado.telefono || 'No registrado';
+        document.getElementById('correo').textContent = empleado.correo || 'No registrado';
+        document.getElementById('ficha').style.display = 'block';
+
+
+        // Seleccionar automáticamente el lunes de esta semana
+        const hoy = new Date();
+        const dia = (hoy.getDay() + 6) % 7;
+
+        hoy.setDate(hoy.getDate() - dia);
+
+        const anio = hoy.getFullYear();
+        const mes = String(hoy.getMonth() + 1).padStart(2, '0');
+        const diaMes = String(hoy.getDate()).padStart(2, '0');
+
+        document.getElementById('fechaResumen').value =
+            `${anio}-${mes}-${diaMes}`;
+
+        cargarResumenSemanal();
+        mensaje.textContent = '';
+
+        cargarHorario(idEmpleado);
+        cargarAsistencias(idEmpleado);
+
+    } catch (error) {
+
+        console.error(error);
+        mensaje.textContent = 'Error al cargar la ficha del empleado.';
+    }
+}
+
+
+async function cargarHorario(idEmpleado) {
+
+    const contenedor = document.getElementById('horario');
+
+    try {
+
+        const respuesta = await fetch(
+            '/api/horarios/' + encodeURIComponent(idEmpleado)
+        );
+
+        const horarios = await respuesta.json();
+
+        if (!respuesta.ok) {
+            contenedor.textContent =
+                horarios.mensaje || 'No se pudieron consultar los horarios.';
+            return;
+        }
+
+        if (horarios.length === 0) {
+            contenedor.textContent = 'El empleado no tiene horarios asignados.';
+            return;
+        }
+
+        const tabla = document.createElement('table');
+        tabla.style.width = '100%';
+        tabla.style.borderCollapse = 'collapse';
+
+        const encabezado = document.createElement('tr');
+
+        ['Día', 'Entrada', 'Salida', 'Estado'].forEach(texto => {
+            const th = document.createElement('th');
+            th.textContent = texto;
+            th.style.padding = '8px';
+            th.style.border = '1px solid #d5dce5';
+            encabezado.appendChild(th);
+        });
+
+        tabla.appendChild(encabezado);
+
+        horarios.forEach(horario => {
+
+            const fila = document.createElement('tr');
+
+            [
+                horario.dia_semana,
+                horario.hora_entrada,
+                horario.hora_salida,
+                horario.activo ? 'Activo' : 'Inactivo'
+            ].forEach(valor => {
+
+                const td = document.createElement('td');
+                td.textContent = valor;
+                td.style.padding = '8px';
+                td.style.border = '1px solid #d5dce5';
+                fila.appendChild(td);
+            });
+
+            tabla.appendChild(fila);
+        });
+
+        contenedor.replaceChildren(tabla);
+
+    } catch (error) {
+        contenedor.textContent = 'No se pudieron cargar los horarios.';
+    }
+}
+
+
+async function cargarResumenSemanal() {
+
+    const parametros = new URLSearchParams(window.location.search);
+    const idEmpleado = parametros.get('id');
+    const fecha = document.getElementById('fechaResumen').value;
+
+    if (!fecha) {
+        alert('Selecciona una fecha para consultar la semana.');
+        return;
+    }
+
+    try {
+
+        const respuesta = await fetch(
+            '/api/reportes/semanal?id_empleado=' +
+            encodeURIComponent(idEmpleado) +
+            '&fecha_inicio=' +
+            encodeURIComponent(fecha)
+        );
+
+        const datos = await respuesta.json();
+
+        if (!respuesta.ok) {
+            alert(datos.mensaje || 'No se pudo consultar el resumen.');
+            return;
+        }
+
+        const completas = datos.jornadas.filter(
+            j => j.estado === 'Completa'
+        ).length;
+
+        const pendientes = datos.jornadas.filter(
+            j => j.estado === 'Pendiente'
+        ).length;
+
+        document.getElementById('totalHoras').textContent =
+            datos.total_horas;
+
+        document.getElementById('jornadasCompletas').textContent =
+            completas;
+
+        document.getElementById('jornadasPendientes').textContent =
+            pendientes;
+
+    } catch (error) {
+
+        console.error('Error al cargar resumen:', error);
+        alert('No se pudo cargar el resumen semanal.');
+    }
+}
+
+async function cargarAsistencias(idEmpleado) {
+
+    const contenedor = document.getElementById('asistencias');
+
+    try {
+
+        const respuesta = await fetch(
+            '/api/empleados/' + encodeURIComponent(idEmpleado) + '/jornadas'
+        );
+
+        const datos = await respuesta.json();
+
+        if (!respuesta.ok) {
+            contenedor.textContent =
+                datos.mensaje || 'No se pudieron consultar las asistencias.';
+            return;
+        }
+
+        if (!Array.isArray(datos) || datos.length === 0) {
+            contenedor.textContent = 'No hay registros de asistencia.';
+            return;
+        }
+
+        const tabla = document.createElement('table');
+        tabla.style.width = '100%';
+        tabla.style.borderCollapse = 'collapse';
+
+        const encabezados = [
+            'Fecha',
+            'Entrada',
+            'Inicio descanso',
+            'Fin descanso',
+            'Salida',
+            'Estado'
+        ];
+
+        const filaEncabezado = document.createElement('tr');
+
+        encabezados.forEach(texto => {
+            const th = document.createElement('th');
+            th.textContent = texto;
+            th.style.border = '1px solid #d5dce5';
+            th.style.padding = '8px';
+            filaEncabezado.appendChild(th);
+        });
+
+        tabla.appendChild(filaEncabezado);
+
+        datos.forEach(jornada => {
+
+            const fila = document.createElement('tr');
+
+            [
+                jornada.fecha,
+                jornada.entrada || '-',
+                jornada.inicio_descanso || '-',
+                jornada.fin_descanso || '-',
+                jornada.salida || '-',
+                jornada.estado || '-'
+            ].forEach(valor => {
+
+                const celda = document.createElement('td');
+                celda.textContent = valor;
+                celda.style.border = '1px solid #d5dce5';
+                celda.style.padding = '8px';
+
+                fila.appendChild(celda);
+            });
+
+            tabla.appendChild(fila);
+        });
+
+        contenedor.replaceChildren(tabla);
+
+    } catch (error) {
+
+        contenedor.textContent = 'No se pudieron cargar las asistencias.';
+    }
+}
+
+function regresar() {
+    window.location.href = '/administrador.html';
+}
+
+async function cerrarSesion() {
+    await fetch('/api/logout', { method: 'POST' });
+    window.location.href = '/login';
+}
+
+cargarFicha();
+
+</script>
+
+</body>
+</html>
